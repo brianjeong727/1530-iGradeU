@@ -1,5 +1,6 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from .supabase_service import log_prediction_to_db
 
 from .canvas_service import (
     fetch_courses,
@@ -80,7 +81,18 @@ def predict_grade(request):
 
     # AI: produce long-form advice
     advice_text = compute_advice(final, strengths, course_name, rmp_pack)
+    log_prediction_to_db({
+        "professor_id": professor_id,
+        "course_name": course_name,
+        "final_score": final.get("final_score"),
+        "margin_of_error": final.get("margin_of_error"),    # updated
+        "predicted_range": final.get("range"),              # updated
+        "rmp_difficulty": rmp_pack.get("avg_difficulty") if rmp_pack else None,
+        "rmp_wta": rmp_pack.get("would_take_again_percent") if rmp_pack else None,
+        "rmp_reliability": rmp_pack.get("reliability") if rmp_pack else None,
+    })
 
+    
     return Response({
         "course_name": course_name,
         "category_strengths": strengths.get("category_strengths"),
@@ -96,6 +108,9 @@ def predict_grade(request):
         "rmp": rmp_pack,
         "advice": advice_text
     })
+
+    
+
 
 
 # ------------------ Explanation Only ------------------
@@ -130,3 +145,9 @@ def explain_prediction(request):
         "explanation": explanation,
         "professor": professor_info
     })
+
+@api_view(["GET"])
+def get_prediction_history(_request):
+    result = supabase.table("predictions").select("*").order("timestamp", desc=True).execute()
+    return Response(result.data)
+
