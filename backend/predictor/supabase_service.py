@@ -12,7 +12,6 @@ def get_supabase() -> Client:
     return create_client(SUPABASE_URL, SUPABASE_KEY)
 
 
-
 def log_prediction_to_db(payload: dict):
     try:
         supabase = get_supabase()
